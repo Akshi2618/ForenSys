@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Patients Directory</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Patients Directory</h2>
+        <p>Register and look up patient medical profiles</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('patientModal');resetPatientForm()">+ Register Patient</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="patientSearch" placeholder="Search by patient name or NIC..." onkeyup="searchPatients()">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Full Name</th>
+                <th>NIC</th>
+                <th>DOB / Age</th>
+                <th>Gender</th>
+                <th>BHT No</th>
+                <th>Status</th>
+                <th>Contact</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="patientsTableBody">
+              <tr><td colspan="8"><div class="loading-overlay"><div class="spinner"></div><span>Loading patients…</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Register / Edit Patient Modal -->
+<div class="modal-overlay" id="patientModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title" id="patientModalTitle">🧑‍⚕️ Register New Patient</div>
+      <button class="modal-close" onclick="Modal.close('patientModal')">✕</button>
+    </div>
+    <form onsubmit="handleSavePatient(event)">
+      <input type="hidden" id="editPatientID">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" id="pFullName" class="form-control" placeholder="e.g. John Fernando" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">NIC (National Identity Card)</label>
+            <input type="text" id="pNIC" class="form-control" placeholder="e.g. 199912345678">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date of Birth</label>
+            <input type="date" id="pDOB" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Gender</label>
+            <select id="pGender" class="form-control">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Contact Number</label>
+            <input type="text" id="pContactNo" class="form-control" placeholder="e.g. 0771234567">
+          </div>
+          <div class="form-group">
+            <label class="form-label">BHT No (Bed Head Ticket)</label>
+            <input type="text" id="pBHTNo" class="form-control" placeholder="e.g. BHT-2026-901">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Person Status</label>
+            <select id="pPersonStatus" class="form-control">
+              <option value="Alive">Alive</option>
+              <option value="Deceased">Deceased</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Next of Kin Name</label>
+            <input type="text" id="pNOKName" class="form-control" placeholder="e.g. Mary Fernando">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Next of Kin Contact</label>
+            <input type="text" id="pNOKContact" class="form-control" placeholder="e.g. 0719876543">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Address</label>
+            <input type="text" id="pAddress" class="form-control" placeholder="e.g. 45, Temple Road, Colombo">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('patientModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Patient</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('patient.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('patients.html');
+
+  let allPatients = [];
+
+  async function loadPatients() {
+    try {
+      allPatients = await api.get('/patients');
+      renderPatients(allPatients);
+    } catch(e) {
+      Toast.error('Failed to load patients: ' + e.message);
+    }
+  }
+
+  function renderPatients(pts) {
+    const tbody = document.getElementById('patientsTableBody');
+    if (!pts.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="table-empty"><div class="table-empty-icon">🧑‍⚕️</div>No patients registered</td></tr>';
+      return;
+    }
+    tbody.innerHTML = pts.map(p => `
+      <tr>
+        <td class="text-main">${p.FullName}</td>
+        <td><span class="mono">${p.NIC || '—'}</span></td>
+        <td>${fmtDate(p.DOB)} ${p.Age ? `<span class="text-muted">(${p.Age} yrs)</span>` : ''}</td>
+        <td>${p.Gender || '—'}</td>
+        <td><span class="mono">${p.BHTNo || '—'}</span></td>
+        <td>${statusBadge(p.PersonStatus)}</td>
+        <td>${p.ContactNo || '—'}</td>
+        <td>
+          <button class="btn btn-ghost btn-sm" onclick="editPatient(${p.PatientID})">Edit</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  async function searchPatients() {
+    const q = document.getElementById('patientSearch').value.trim();
+    if (!q) { renderPatients(allPatients); return; }
+    try {
+      const res = await api.get(`/patients?q=${encodeURIComponent(q)}`);
+      renderPatients(res);
+    } catch(e) {}
+  }
+
+  function resetPatientForm() {
+    document.getElementById('editPatientID').value = '';
+    document.getElementById('patientModalTitle').textContent = '🧑‍⚕️ Register New Patient';
+    document.getElementById('pFullName').value = '';
+    document.getElementById('pNIC').value = '';
+    document.getElementById('pDOB').value = '';
+    document.getElementById('pGender').value = 'Male';
+    document.getElementById('pContactNo').value = '';
+    document.getElementById('pBHTNo').value = '';
+    document.getElementById('pPersonStatus').value = 'Alive';
+    document.getElementById('pNOKName').value = '';
+    document.getElementById('pNOKContact').value = '';
+    document.getElementById('pAddress').value = '';
+  }
+
+  function editPatient(id) {
+    const p = allPatients.find(x => x.PatientID === id);
+    if (!p) return;
+    document.getElementById('editPatientID').value = p.PatientID;
+    document.getElementById('patientModalTitle').textContent = '✏️ Edit Patient Profile';
+    document.getElementById('pFullName').value = p.FullName || '';
+    document.getElementById('pNIC').value = p.NIC || '';
+    document.getElementById('pDOB').value = p.DOB ? p.DOB.slice(0,10) : '';
+    document.getElementById('pGender').value = p.Gender || 'Male';
+    document.getElementById('pContactNo').value = p.ContactNo || '';
+    document.getElementById('pBHTNo').value = p.BHTNo || '';
+    document.getElementById('pPersonStatus').value = p.PersonStatus || 'Alive';
+    document.getElementById('pNOKName').value = p.NextOfKinName || '';
+    document.getElementById('pNOKContact').value = p.NextOfKinContact || '';
+    document.getElementById('pAddress').value = p.Address || '';
+    Modal.open('patientModal');
+  }
+
+  async function handleSavePatient(e) {
+    e.preventDefault();
+    const pid = document.getElementById('editPatientID').value;
+    const payload = {
+      fullName: document.getElementById('pFullName').value.trim(),
+      nic: document.getElementById('pNIC').value.trim() || null,
+      dob: document.getElementById('pDOB').value || null,
+      gender: document.getElementById('pGender').value,
+      contactNo: document.getElementById('pContactNo').value.trim() || null,
+      bhtNo: document.getElementById('pBHTNo').value.trim() || null,
+      personStatus: document.getElementById('pPersonStatus').value,
+      nextOfKinName: document.getElementById('pNOKName').value.trim() || null,
+      nextOfKinContact: document.getElementById('pNOKContact').value.trim() || null,
+      address: document.getElementById('pAddress').value.trim() || null,
+    };
+    try {
+      if (pid) {
+        await api.put(`/patients/${pid}`, payload);
+        Toast.success('Patient updated.');
+      } else {
+        await api.post('/patients', payload);
+        Toast.success('Patient registered.');
+      }
+      Modal.close('patientModal');
+      await loadPatients();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to save patient');
+    }
+  }
+
+  loadPatients();
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Security Audit & Database Backup</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .filter-bar {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-select {
+      background: var(--bg-tertiary, #1e293b);
+      border: 1px solid var(--border, #334155);
+      color: var(--text, #f8fafc);
+      padding: 0.5rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Security Audit & Database Backup</h2>
+        <p>Complete audit log trail & database recovery manager</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="triggerBackup()">📦 Create Backup Now</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('audit', this)">🛡️ Security Audit Logs</button>
+        <button class="tab-btn" onclick="switchTab('backups', this)">📦 Database Backups & Recovery</button>
+      </div>
+
+      <!-- Security Audit Log Panel -->
+      <div id="auditTab" class="tab-panel active">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🛡️ System Security Audit Log</div>
+            <div class="d-flex gap-1">
+              <a href="/api/audit/export" class="btn btn-ghost btn-sm" download>📥 Export CSV Audit Trail</a>
+              <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()">↻ Refresh</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <select id="filterModule" class="filter-select" onchange="loadAuditLog()">
+              <option value="">All Modules</option>
+              <option value="Authentication">Authentication</option>
+              <option value="Patients">Patients</option>
+              <option value="ClinicalCases">Clinical Cases</option>
+              <option value="Examinations">Examinations</option>
+              <option value="MLEF">MLEF Records</option>
+              <option value="Laboratory">Laboratory</option>
+              <option value="Evidence">Evidence</option>
+              <option value="Postmortem">Postmortem</option>
+              <option value="Reports">Court Reports</option>
+              <option value="Staff">Staff Management</option>
+              <option value="Backup">Backup & Recovery</option>
+              <option value="RBAC">RBAC Access Control</option>
+            </select>
+
+            <select id="filterRole" class="filter-select" onchange="loadAuditLog()">
+              <option value="">All Roles</option>
+              <option value="Admin">Admin</option>
+              <option value="JudicialMedicalOfficer">Judicial Medical Officer</option>
+              <option value="Pathologist">Pathologist</option>
+              <option value="Nurse">Nurse</option>
+              <option value="EvidenceOfficer">Evidence Officer</option>
+              <option value="LabTechnician">Lab Technician</option>
+              <option value="Clerk">Clerk</option>
+            </select>
+
+            <select id="filterAction" class="filter-select" onchange="loadAuditLog()">
+              <option value="">All Actions</option>
+              <option value="LOGIN_SUCCESS">LOGIN_SUCCESS</option>
+              <option value="LOGIN_FAILED">LOGIN_FAILED</option>
+              <option value="ACCESS_DENIED">ACCESS_DENIED</option>
+              <option value="CREATE">CREATE</option>
+              <option value="UPDATE">UPDATE</option>
+              <option value="DELETE">DELETE</option>
+              <option value="BACKUP_CREATE">BACKUP_CREATE</option>
+              <option value="BACKUP_RESTORE">BACKUP_RESTORE</option>
+            </select>
+          </div>
+
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Audit ID</th>
+                  <th>Timestamp</th>
+                  <th>User / Role</th>
+                  <th>Action Type</th>
+                  <th>Module</th>
+                  <th>Table (Record ID)</th>
+                  <th>IP Address</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody">
+                <tr><td colspan="8"><div class="loading-overlay"><div class="spinner"></div><span>Loading security log…</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Database Backups Panel -->
+      <div id="backupsTab" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📦 Available Database Backups</div>
+            <button class="btn btn-ghost btn-sm" onclick="loadBackups()">↻ Refresh List</button>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Filename</th>
+                  <th>Creation Date</th>
+                  <th>File Size</th>
+                  <th>Format</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="backupsTableBody">
+                <tr><td colspan="5"><div class="loading-overlay"><div class="spinner"></div><span>Loading backup files…</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('audit.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('audit.html');
+
+  function switchTab(tabName, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    if (tabName === 'audit') {
+      document.getElementById('auditTab').classList.add('active');
+      loadAuditLog();
+    } else {
+      document.getElementById('backupsTab').classList.add('active');
+      loadBackups();
+    }
+  }
+
+  async function loadAuditLog() {
+    const tbody = document.getElementById('auditTableBody');
+    const mod = document.getElementById('filterModule').value;
+    const role = document.getElementById('filterRole').value;
+    const act = document.getElementById('filterAction').value;
+
+    let query = '/audit?';
+    if (mod) query += `module=${encodeURIComponent(mod)}&`;
+    if (role) query += `userRole=${encodeURIComponent(role)}&`;
+    if (act) query += `actionType=${encodeURIComponent(act)}&`;
+
+    try {
+      const logs = await api.get(query);
+      if (!logs || !logs.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="table-empty"><div class="table-empty-icon">🛡️</div>No audit records found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = logs.map(l => {
+        let actionBadge = 'gray';
+        if (l.ActionType.includes('CREATE') || l.ActionType.includes('SUCCESS')) actionBadge = 'green';
+        else if (l.ActionType.includes('UPDATE')) actionBadge = 'amber';
+        else if (l.ActionType.includes('DELETE') || l.ActionType.includes('DENIED') || l.ActionType.includes('FAILED')) actionBadge = 'red';
+        else if (l.ActionType.includes('BACKUP')) actionBadge = 'purple';
+
+        return `
+          <tr>
+            <td><span class="mono">AUD-${l.AuditID}</span></td>
+            <td style="font-size:0.8rem">${fmtDateTime(l.ActionDateTime)}</td>
+            <td>
+              <strong>${l.Username || 'System'}</strong><br/>
+              <span class="text-xs text-muted">${l.UserRole || 'N/A'}</span>
+            </td>
+            <td><span class="badge badge-${actionBadge}">${l.ActionType}</span></td>
+            <td><strong>${l.Module || '—'}</strong></td>
+            <td><span class="mono text-xs">${l.TableAffected || '—'} ${l.RecordID ? `(#${l.RecordID})` : ''}</span></td>
+            <td class="mono text-xs">${l.IPAddress || '127.0.0.1'}</td>
+            <td style="font-size:0.85rem">${l.Details || '—'}</td>
+          </tr>`;
+      }).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="8" class="table-empty text-danger">${err.message || 'Failed to load audit logs.'}</td></tr>`;
+    }
+  }
+
+  async function loadBackups() {
+    const tbody = document.getElementById('backupsTableBody');
+    try {
+      const data = await api.get('/backup');
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty"><div class="table-empty-icon">📦</div>No database backups found. Click "Create Backup Now" to generate one.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(b => `
+        <tr>
+          <td class="text-main"><span class="mono">${b.filename}</span></td>
+          <td>${b.createdAt}</td>
+          <td>${b.sizeFormatted}</td>
+          <td><span class="badge badge-purple">SQL Dump</span></td>
+          <td>
+            <a href="/api/backup/download/${b.filename}" class="btn btn-ghost btn-sm" download>📥 Download</a>
+            <button class="btn btn-primary btn-sm" onclick="restoreBackup('${b.filename}')">🔄 Restore</button>
+          </td>
+        </tr>`).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="table-empty text-danger">${err.message}</td></tr>`;
+    }
+  }
+
+  async function triggerBackup() {
+    try {
+      Toast.info('Generating database SQL backup…');
+      const res = await api.post('/backup/create', {});
+      Toast.success(res.message || 'Backup created successfully!');
+      loadBackups();
+    } catch(err) {
+      Toast.error(err.message || 'Backup failed');
+    }
+  }
+
+  async function restoreBackup(filename) {
+    if (!confirm(`Are you sure you want to restore ForenSys_db from ${filename}? Existing records will be overwritten.`)) return;
+    try {
+      Toast.info('Restoring database from backup…');
+      const res = await api.post(`/backup/restore/${filename}`, {});
+      Toast.success(res.message || 'Database restored successfully!');
+      loadAuditLog();
+    } catch(err) {
+      Toast.error(err.message || 'Restore failed');
+    }
+  }
+
+  loadAuditLog();
+</script>
+</body>
+</html>

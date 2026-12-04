@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Forensic Laboratory Tests</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Laboratory Tests</h2>
+        <p>Toxicology, DNA profiling, and lab test results tracking</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('labModal')">+ Request Lab Test</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchLabTab('all', this)">All Tests</button>
+        <button class="tab-btn" onclick="switchLabTab('pending', this)">Pending Tests (vw_PendingLabTests)</button>
+      </div>
+
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Test ID</th>
+                <th>Case Ref</th>
+                <th>Test Type</th>
+                <th>Sample Type</th>
+                <th>Target Lab</th>
+                <th>Date Requested</th>
+                <th>Result Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="labTableBody">
+              <tr><td colspan="8"><div class="loading-overlay"><div class="spinner"></div><span>Loading lab tests…</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Request Lab Test -->
+<div class="modal-overlay" id="labModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">🧪 Request Forensic Laboratory Test</div>
+      <button class="modal-close" onclick="Modal.close('labModal')">✕</button>
+    </div>
+    <form onsubmit="handleRequestLab(event)">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Clinical Case *</label>
+            <select id="labCaseID" class="form-control" required><option value="">Select Case...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Test Type *</label>
+            <input type="text" id="labTestType" class="form-control" placeholder="e.g. Toxicology Panel / DNA Profiling" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Sample Type</label>
+            <input type="text" id="labSampleType" class="form-control" placeholder="e.g. Blood / Swab / Gastric Lavage">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Target Laboratory</label>
+            <input type="text" id="labLaboratory" class="form-control" placeholder="e.g. Government Analyst Lab">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('labModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Request Test</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Enter Result -->
+<div class="modal-overlay" id="resultModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">📝 Enter Laboratory Test Result</div>
+      <button class="modal-close" onclick="Modal.close('resultModal')">✕</button>
+    </div>
+    <form onsubmit="handleSaveResult(event)">
+      <input type="hidden" id="resTestID">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Laboratory Analysis Result *</label>
+          <textarea id="resResultText" class="form-control" placeholder="Enter findings, quantitative levels, or qualitative lab conclusions..." required></textarea>
+        </div>
+        <p class="text-xs text-muted">Note: Recording a lab result will automatically trigger a case status update to PendingCourt.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('resultModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save & Update Status</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('laboratory.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('laboratory.html');
+
+  let currentTab = 'all';
+
+  async function init() {
+    await loadLabTests();
+    try {
+      const cases = await api.get('/cases');
+      document.getElementById('labCaseID').innerHTML = '<option value="">Select Case...</option>' +
+        cases.map(c => `<option value="${c.CaseID}">${c.ReferenceNo} — ${c.PatientName || 'Patient'}</option>`).join('');
+    } catch(e) {}
+  }
+
+  async function loadLabTests() {
+    const tbody = document.getElementById('labTableBody');
+    try {
+      const endpoint = currentTab === 'pending' ? '/laboratory/pending' : '/laboratory';
+      const data = await api.get(endpoint);
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="table-empty"><div class="table-empty-icon">🧪</div>No lab tests found</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(l => `
+        <tr>
+          <td><span class="mono">LAB-${l.TestID}</span></td>
+          <td><span class="mono">${l.ReferenceNo || 'Case #'+l.CaseID}</span></td>
+          <td class="text-main">${l.TestType}</td>
+          <td>${l.SampleType || '—'}</td>
+          <td>${l.Laboratory || '—'}</td>
+          <td>${fmtDate(l.DateRequested)}</td>
+          <td>${l.Result ? `<span class="badge badge-green">Received</span>` : statusBadge('Draft')}</td>
+          <td>
+            ${!l.Result ? `<button class="btn btn-ghost btn-sm" onclick="openResultModal(${l.TestID})">+ Result</button>` : `<span class="text-xs text-muted">${truncate(l.Result, 30)}</span>`}
+          </td>
+        </tr>`).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="8" class="table-empty text-danger">${err.message}</td></tr>`;
+    }
+  }
+
+  function switchLabTab(tab, btn) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadLabTests();
+  }
+
+  async function handleRequestLab(e) {
+    e.preventDefault();
+    try {
+      const payload = {
+        caseID: document.getElementById('labCaseID').value,
+        testType: document.getElementById('labTestType').value.trim(),
+        sampleType: document.getElementById('labSampleType').value.trim() || null,
+        laboratory: document.getElementById('labLaboratory').value.trim() || null,
+      };
+      await api.post('/laboratory', payload);
+      Toast.success('Lab test requested successfully!');
+      Modal.close('labModal');
+      await loadLabTests();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to request lab test');
+    }
+  }
+
+  function openResultModal(testID) {
+    document.getElementById('resTestID').value = testID;
+    document.getElementById('resResultText').value = '';
+    Modal.open('resultModal');
+  }
+
+  async function handleSaveResult(e) {
+    e.preventDefault();
+    const testID = document.getElementById('resTestID').value;
+    const result = document.getElementById('resResultText').value.trim();
+    try {
+      await api.put(`/laboratory/${testID}/result`, { result });
+      Toast.success('Lab test result recorded!');
+      Modal.close('resultModal');
+      await loadLabTests();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to save result');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

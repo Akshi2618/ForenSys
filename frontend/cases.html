@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Clinical Cases</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Clinical Cases</h2>
+        <p>Manage forensic clinical case files & examinations</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('registerCaseModal')">+ Register New Case</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <!-- Search & Filters -->
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" placeholder="Search by patient name, NIC, or ref no..." onkeyup="filterCases()">
+        </div>
+        <select class="filter-select" id="statusFilter" onchange="filterCases()">
+          <option value="">All Statuses</option>
+          <option value="Open">Open</option>
+          <option value="UnderExamination">Under Examination</option>
+          <option value="PendingCourt">Pending Court</option>
+          <option value="Closed">Closed</option>
+        </select>
+        <select class="filter-select" id="typeFilter" onchange="filterCases()">
+          <option value="">All Case Types</option>
+          <option value="1">Clinical</option>
+          <option value="2">Accident</option>
+          <option value="3">Assault</option>
+          <option value="4">SexualAssault</option>
+          <option value="5">Toxicology</option>
+          <option value="6">Homicide</option>
+        </select>
+      </div>
+
+      <!-- Cases Table -->
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Ref No</th>
+                <th>Patient Name</th>
+                <th>NIC</th>
+                <th>Type</th>
+                <th>Responsible Staff</th>
+                <th>Incident Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="casesTableBody">
+              <tr><td colspan="8"><div class="loading-overlay"><div class="spinner"></div><span>Loading cases…</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="paginationRoot"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Register Case -->
+<div class="modal-overlay" id="registerCaseModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">🗂️ Register New Clinical Case</div>
+      <button class="modal-close" onclick="Modal.close('registerCaseModal')">✕</button>
+    </div>
+    <form onsubmit="handleRegisterCase(event)">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Reference No *</label>
+            <input type="text" id="regRefNo" class="form-control" placeholder="e.g. FMD/CC/2026/009" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Patient *</label>
+            <select id="regPatientID" class="form-control" required><option value="">Select Patient...</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Case Category *</label>
+            <select id="regCaseTypeID" class="form-control" required>
+              <option value="1">Clinical</option>
+              <option value="2">Accident</option>
+              <option value="3">Assault</option>
+              <option value="4">Sexual Assault</option>
+              <option value="5">Toxicology</option>
+              <option value="6">Homicide</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Responsible JMO / Staff *</label>
+            <select id="regStaffID" class="form-control" required><option value="">Select Staff...</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Incident Date & Time</label>
+            <input type="datetime-local" id="regIncidentDate" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Incident Location</label>
+            <input type="text" id="regIncidentLocation" class="form-control" placeholder="e.g. Galle Road, Colombo 03">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Police Station</label>
+            <input type="text" id="regPoliceStation" class="form-control" placeholder="e.g. Fort Police Station">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Police Reference No</label>
+            <input type="text" id="regPoliceRef" class="form-control" placeholder="e.g. PS/COL/2026/012">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Incident Description / History</label>
+          <textarea id="regDescription" class="form-control" placeholder="Detailed clinical history and initial referral observations..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('registerCaseModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Register Case</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: View Case Details & History -->
+<div class="modal-overlay" id="viewCaseModal">
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <div class="modal-title" id="viewCaseTitle">Case Details</div>
+      <button class="modal-close" onclick="Modal.close('viewCaseModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-overview', this)">Overview</button>
+        <button class="tab-btn" onclick="switchTab('tab-exams', this)">Examinations</button>
+        <button class="tab-btn" onclick="switchTab('tab-mlef', this)">MLEF Records</button>
+        <button class="tab-btn" onclick="switchTab('tab-labs', this)">Lab Tests</button>
+        <button class="tab-btn" onclick="switchTab('tab-evidence', this)">Evidence</button>
+        <button class="tab-btn" onclick="switchTab('tab-reports', this)">Court Reports</button>
+      </div>
+
+      <div id="tab-overview" class="tab-panel active">
+        <div class="detail-grid mb-3" id="caseOverviewGrid"></div>
+      </div>
+      <div id="tab-exams" class="tab-panel"><div id="caseExamsContent"></div></div>
+      <div id="tab-mlef" class="tab-panel"><div id="caseMLEFContent"></div></div>
+      <div id="tab-labs" class="tab-panel"><div id="caseLabsContent"></div></div>
+      <div id="tab-evidence" class="tab-panel"><div id="caseEvidenceContent"></div></div>
+      <div id="tab-reports" class="tab-panel"><div id="caseReportsContent"></div></div>
+    </div>
+    <div class="modal-footer">
+      <button id="closeCaseBtn" class="btn btn-danger btn-sm" onclick="handleCloseCase()">Close Case File</button>
+      <button class="btn btn-ghost btn-sm" onclick="Modal.close('viewCaseModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('case.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('cases.html');
+
+  let allCases = [];
+  let currentCaseId = null;
+
+  async function init() {
+    await loadCases();
+    await loadDropdowns();
+  }
+
+  async function loadCases() {
+    try {
+      allCases = await api.get('/cases');
+      renderCases(allCases);
+    } catch(e) {
+      Toast.error('Failed to load cases: ' + e.message);
+    }
+  }
+
+  async function loadDropdowns() {
+    try {
+      const [pts, stf] = await Promise.all([api.get('/patients'), api.get('/staff')]);
+      document.getElementById('regPatientID').innerHTML = '<option value="">Select Patient...</option>' +
+        pts.map(p => `<option value="${p.PatientID}">${p.FullName} (${p.NIC || 'No NIC'})</option>`).join('');
+      document.getElementById('regStaffID').innerHTML = '<option value="">Select Staff...</option>' +
+        stf.map(s => `<option value="${s.StaffID}">${s.FullName} — ${s.Role}</option>`).join('');
+    } catch(e) {}
+  }
+
+  function renderCases(cases) {
+    const tbody = document.getElementById('casesTableBody');
+    if (!cases.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="table-empty"><div class="table-empty-icon">🗂️</div>No cases found</td></tr>';
+      return;
+    }
+    tbody.innerHTML = cases.map(c => `
+      <tr>
+        <td><span class="mono">${c.ReferenceNo}</span></td>
+        <td class="text-main">${c.PatientName || '—'}</td>
+        <td class="mono">${c.NIC || '—'}</td>
+        <td><span class="badge badge-purple">${c.CaseTypeName || 'Clinical'}</span></td>
+        <td>${c.ResponsibleStaff || '—'}</td>
+        <td>${fmtDate(c.IncidentDate)}</td>
+        <td>${statusBadge(c.Status)}</td>
+        <td>
+          <button class="btn btn-ghost btn-sm" onclick="viewCaseHistory(${c.CaseID})">View Details</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  function filterCases() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const st = document.getElementById('statusFilter').value;
+    const tp = document.getElementById('typeFilter').value;
+
+    const filtered = allCases.filter(c => {
+      const matchQ = !q || (c.ReferenceNo||'').toLowerCase().includes(q) || (c.PatientName||'').toLowerCase().includes(q) || (c.NIC||'').toLowerCase().includes(q);
+      const matchSt = !st || c.Status === st;
+      const matchTp = !tp || String(c.CaseTypeID) === tp;
+      return matchQ && matchSt && matchTp;
+    });
+    renderCases(filtered);
+  }
+
+  async function handleRegisterCase(e) {
+    e.preventDefault();
+    try {
+      const payload = {
+        referenceNo: document.getElementById('regRefNo').value.trim(),
+        patientID: document.getElementById('regPatientID').value,
+        caseTypeID: document.getElementById('regCaseTypeID').value,
+        staffID: document.getElementById('regStaffID').value,
+        incidentDate: document.getElementById('regIncidentDate').value || null,
+        incidentLocation: document.getElementById('regIncidentLocation').value.trim() || null,
+        description: document.getElementById('regDescription').value.trim() || null,
+        policeStation: document.getElementById('regPoliceStation').value.trim() || null,
+        policeReferenceNo: document.getElementById('regPoliceRef').value.trim() || null,
+      };
+      await api.post('/cases', payload);
+      Toast.success('Clinical case registered successfully!');
+      Modal.close('registerCaseModal');
+      await loadCases();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to register case');
+    }
+  }
+
+  async function viewCaseHistory(caseID) {
+    currentCaseId = caseID;
+    try {
+      const data = await api.get(`/cases/${caseID}/history`);
+      const cc = (data.caseDetails && data.caseDetails[0]) || {};
+      document.getElementById('viewCaseTitle').textContent = `Case File: ${cc.ReferenceNo || caseID}`;
+      document.getElementById('closeCaseBtn').style.display = cc.Status === 'Closed' ? 'none' : 'inline-flex';
+
+      document.getElementById('caseOverviewGrid').innerHTML = `
+        <div class="detail-item"><label>Reference No</label><div class="detail-value mono">${cc.ReferenceNo||'—'}</div></div>
+        <div class="detail-item"><label>Status</label><div class="detail-value">${statusBadge(cc.Status)}</div></div>
+        <div class="detail-item"><label>Incident Date</label><div class="detail-value">${fmtDateTime(cc.IncidentDate)}</div></div>
+        <div class="detail-item"><label>Incident Location</label><div class="detail-value">${cc.IncidentLocation||'—'}</div></div>
+        <div class="detail-item"><label>Police Station</label><div class="detail-value">${cc.PoliceStation||'—'}</div></div>
+        <div class="detail-item"><label>Police Ref No</label><div class="detail-value mono">${cc.PoliceReferenceNo||'—'}</div></div>
+        <div class="detail-item" style="grid-column:1/-1"><label>Description / History</label><div class="detail-value">${cc.Description||'No description provided.'}</div></div>
+      `;
+
+      // Exams
+      const exams = data.examinations || [];
+      document.getElementById('caseExamsContent').innerHTML = exams.length ? `
+        <div class="table-wrapper"><table><thead><tr><th>Date</th><th>Type</th><th>Findings</th></tr></thead><tbody>` +
+        exams.map(e => `<tr><td>${fmtDateTime(e.ExaminationDate)}</td><td>${e.ExaminationType||'Clinical'}</td><td>${e.Findings||'—'}</td></tr>`).join('') +
+        `</tbody></table></div>` : '<div class="table-empty">No examinations recorded yet</div>';
+
+      // MLEF
+      const mlefs = data.mlefRecords || [];
+      document.getElementById('caseMLEFContent').innerHTML = mlefs.length ? `
+        <div class="table-wrapper"><table><thead><tr><th>MLEF No</th><th>Issued Date</th><th>Category of Hurt</th><th>Nature of Harm</th></tr></thead><tbody>` +
+        mlefs.map(m => `<tr><td class="mono">${m.MLEFNumber}</td><td>${fmtDate(m.IssuedDate)}</td><td>${m.CategoryOfHurt||'—'}</td><td>${m.NatureOfHarm||'—'}</td></tr>`).join('') +
+        `</tbody></table></div>` : '<div class="table-empty">No MLEF issued yet</div>';
+
+      // Labs
+      const labs = data.laboratoryTests || [];
+      document.getElementById('caseLabsContent').innerHTML = labs.length ? `
+        <div class="table-wrapper"><table><thead><tr><th>Test Type</th><th>Sample</th><th>Requested</th><th>Result</th></tr></thead><tbody>` +
+        labs.map(l => `<tr><td>${l.TestType}</td><td>${l.SampleType||'—'}</td><td>${fmtDate(l.DateRequested)}</td><td>${l.Result || '<span class="badge badge-amber">Pending</span>'}</td></tr>`).join('') +
+        `</tbody></table></div>` : '<div class="table-empty">No lab tests requested</div>';
+
+      // Evidence
+      const evs = data.evidence || [];
+      document.getElementById('caseEvidenceContent').innerHTML = evs.length ? `
+        <div class="table-wrapper"><table><thead><tr><th>Type</th><th>Description</th><th>Collected</th><th>Storage</th><th>Status</th></tr></thead><tbody>` +
+        evs.map(ev => `<tr><td>${ev.EvidenceType}</td><td>${ev.Description}</td><td>${fmtDate(ev.DateCollected)}</td><td>${ev.StorageLocation||'—'}</td><td>${statusBadge(ev.Status)}</td></tr>`).join('') +
+        `</tbody></table></div>` : '<div class="table-empty">No evidence collected</div>';
+
+      // Reports
+      const rpts = data.courtReports || [];
+      document.getElementById('caseReportsContent').innerHTML = rpts.length ? `
+        <div class="table-wrapper"><table><thead><tr><th>Serial No</th><th>Court</th><th>Issued</th><th>Trial Date</th><th>Status</th></tr></thead><tbody>` +
+        rpts.map(r => `<tr><td class="mono">${r.SerialNo||'—'}</td><td>${r.CourtName||'—'}</td><td>${fmtDate(r.DateIssued)}</td><td>${fmtDate(r.TrialDate)}</td><td>${statusBadge(r.Status)}</td></tr>`).join('') +
+        `</tbody></table></div>` : '<div class="table-empty">No court reports issued</div>';
+
+      Modal.open('viewCaseModal');
+    } catch(err) {
+      Toast.error('Error fetching case history: ' + err.message);
+    }
+  }
+
+  async function handleCloseCase() {
+    if (!currentCaseId || !confirm('Are you sure you want to close this clinical case?')) return;
+    try {
+      await api.put(`/cases/${currentCaseId}/close`);
+      Toast.success('Case closed successfully.');
+      Modal.close('viewCaseModal');
+      await loadCases();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to close case');
+    }
+  }
+
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('#viewCaseModal .tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#viewCaseModal .tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(tabId).classList.add('active');
+  }
+
+  init();
+</script>
+</body>
+</html>

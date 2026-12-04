@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Medico-Legal Examination Forms (MLEF)</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>MLEF Records</h2>
+        <p>Issue and audit Medico-Legal Examination Form (MLEF) records</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('mlefModal')">+ Issue MLEF</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>MLEF Number</th>
+                <th>Case Ref</th>
+                <th>Patient Name</th>
+                <th>Issued Date</th>
+                <th>Issued By</th>
+                <th>Category of Hurt</th>
+                <th>Nature of Harm</th>
+              </tr>
+            </thead>
+            <tbody id="mlefTableBody">
+              <tr><td colspan="7"><div class="loading-overlay"><div class="spinner"></div><span>Loading MLEF history…</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Issue MLEF -->
+<div class="modal-overlay" id="mlefModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">📋 Issue Medico-Legal Examination Form (MLEF)</div>
+      <button class="modal-close" onclick="Modal.close('mlefModal')">✕</button>
+    </div>
+    <form onsubmit="handleIssueMLEF(event)">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Clinical Case *</label>
+            <select id="mlefCaseID" class="form-control" required><option value="">Select Case...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">MLEF Number *</label>
+            <input type="text" id="mlefNumber" class="form-control" placeholder="e.g. MLEF/2026/009" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Issued By (Staff JMO) *</label>
+            <select id="mlefIssuedBy" class="form-control" required><option value="">Select Staff...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category of Hurt</label>
+            <select id="mlefCategoryOfHurt" class="form-control">
+              <option value="Hurt">Non-Grievous Hurt</option>
+              <option value="Grievous Hurt">Grievous Hurt</option>
+              <option value="Fatal">Fatal / Near Fatal</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nature of Harm / Injury Details *</label>
+          <textarea id="mlefNatureOfHarm" class="form-control" placeholder="Detailed legal documentation of trauma, weapon marks, lacerations..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('mlefModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Issue MLEF</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('mlef.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('mlef.html');
+
+  async function init() {
+    await loadMLEF();
+    try {
+      const [cases, staff] = await Promise.all([api.get('/cases'), api.get('/staff')]);
+      document.getElementById('mlefCaseID').innerHTML = '<option value="">Select Case...</option>' +
+        cases.map(c => `<option value="${c.CaseID}">${c.ReferenceNo} — ${c.PatientName || 'Patient'}</option>`).join('');
+      document.getElementById('mlefIssuedBy').innerHTML = '<option value="">Select Staff...</option>' +
+        staff.map(s => `<option value="${s.StaffID}">${s.FullName} (${s.Role})</option>`).join('');
+    } catch(e) {}
+  }
+
+  async function loadMLEF() {
+    const tbody = document.getElementById('mlefTableBody');
+    try {
+      const data = await api.get('/mlef');
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="table-empty"><div class="table-empty-icon">📋</div>No MLEF records issued yet</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(m => `
+        <tr>
+          <td><span class="mono">${m.MLEFNumber}</span></td>
+          <td><span class="mono">${m.ReferenceNo}</span></td>
+          <td class="text-main">${m.PatientName || '—'}</td>
+          <td>${fmtDate(m.IssuedDate)}</td>
+          <td>${m.IssuedBy || '—'}</td>
+          <td>${statusBadge(m.CategoryOfHurt === 'Grievous Hurt' ? 'Grievous' : 'Issued')}</td>
+          <td>${m.NatureOfHarm || '—'}</td>
+        </tr>`).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="7" class="table-empty text-danger">${err.message}</td></tr>`;
+    }
+  }
+
+  async function handleIssueMLEF(e) {
+    e.preventDefault();
+    try {
+      const payload = {
+        caseID: document.getElementById('mlefCaseID').value,
+        mlefNumber: document.getElementById('mlefNumber').value.trim(),
+        issuedBy: document.getElementById('mlefIssuedBy').value,
+        categoryOfHurt: document.getElementById('mlefCategoryOfHurt').value,
+        natureOfHarm: document.getElementById('mlefNatureOfHarm').value.trim(),
+      };
+      await api.post('/mlef', payload);
+      Toast.success('MLEF record issued successfully!');
+      Modal.close('mlefModal');
+      await loadMLEF();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to issue MLEF');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

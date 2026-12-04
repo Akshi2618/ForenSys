@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Common Hospital Login Portal</title>
+  <meta name="description" content="ForenSys Forensic Medical Department System — secure hospital login portal">
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    body {
+      background: #030814;
+      overflow-x: hidden;
+    }
+    
+    .login-container {
+      display: flex;
+      min-height: 100vh;
+      width: 100vw;
+    }
+
+    /* Left Banner with Digital Forensics Image */
+    .login-banner {
+      flex: 1.2;
+      position: relative;
+      background: url('/images/forensics_bg.jpg') center/cover no-repeat;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 4rem;
+      overflow: hidden;
+    }
+
+    .login-banner::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        135deg,
+        rgba(3, 8, 20, 0.85) 0%,
+        rgba(13, 27, 46, 0.75) 50%,
+        rgba(3, 8, 20, 0.95) 100%
+      );
+      backdrop-filter: blur(2px);
+    }
+
+    .login-banner-content {
+      position: relative;
+      z-index: 2;
+      max-width: 580px;
+      animation: slideUp 0.6s ease;
+    }
+
+    .banner-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(0, 180, 255, 0.15);
+      border: 1px solid rgba(0, 180, 255, 0.3);
+      padding: 0.4rem 0.9rem;
+      border-radius: 20px;
+      color: var(--primary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 1.25rem;
+    }
+
+    .banner-title {
+      font-size: 2.75rem;
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, #ffffff 30%, var(--primary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .banner-desc {
+      font-size: 1rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 2rem;
+    }
+
+    .banner-features {
+      display: flex;
+      gap: 1.5rem;
+    }
+
+    .feature-tag {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Right Login Panel */
+    .login-panel {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5rem;
+      background: var(--bg-primary);
+      position: relative;
+      z-index: 2;
+    }
+
+    .login-card-inner {
+      width: 100%;
+      max-width: 440px;
+      animation: slideUp 0.5s ease;
+    }
+
+    .login-header {
+      margin-bottom: 1.75rem;
+    }
+
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      box-shadow: 0 0 20px rgba(0, 180, 255, 0.35);
+    }
+
+    .brand-name {
+      font-size: 1.6rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .login-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+
+    .login-subtitle {
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+    }
+
+    .form-control-custom {
+      width: 100%;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.8rem 1rem;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: var(--transition);
+      margin-bottom: 1rem;
+    }
+
+    .form-control-custom:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-dim);
+    }
+
+    .pw-wrap {
+      position: relative;
+    }
+
+    .pw-toggle {
+      position: absolute;
+      right: 0.85rem;
+      top: 40%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 0.85rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      justify-content: center;
+      margin-top: 0.5rem;
+    @media (max-width: 992px) {
+      .login-banner { display: none; }
+      .login-panel { flex: 1; min-height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-container">
+    <!-- Left Hero Banner with Forensic Image -->
+    <div class="login-banner">
+      <div class="login-banner-content">
+        <div class="banner-badge">🔐 Role-Based Access Control (RBAC)</div>
+        <h1 class="banner-title">Hospital Standard Medical Forensic Portal</h1>
+        <p class="banner-desc">
+          Unified authentication portal for all 7 hospital roles: System Admin, JMO, Pathologist, Nurse, Evidence Officer, Lab Tech, and Department Clerk.
+        </p>
+        <div class="banner-features">
+          <div class="feature-tag">🛡️ JWT Auth</div>
+          <div class="feature-tag">🔒 Granular Perms</div>
+          <div class="feature-tag">📋 Audit Trails</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Login Form -->
+    <div class="login-panel">
+      <div class="login-card-inner">
+        <div class="login-header">
+          <div class="login-brand">
+            <div class="brand-icon">⚕️</div>
+            <div class="brand-name">ForenSys</div>
+          </div>
+          <h2 class="login-title">Sign In to Hospital System</h2>
+          <p class="login-subtitle">Enter your department credentials to access your dashboard</p>
+        </div>
+
+        <div class="login-error" id="loginError" style="display:none;background:var(--danger-dim);border:1px solid rgba(255,71,87,0.3);border-radius:8px;padding:0.75rem 1rem;color:var(--danger);font-size:0.85rem;margin-bottom:1rem;"></div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label">Username</label>
+            <input type="text" id="username" class="form-control-custom" placeholder="Enter username" autocomplete="username" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <div class="pw-wrap">
+              <input type="password" id="password" class="form-control-custom" placeholder="••••••••••••" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" onclick="togglePw()" id="pwToggle">👁️</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-submit" id="loginBtn">
+            <span id="loginBtnText">Sign In to Dashboard</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    if (Auth.getUser()) window.location.href = '/dashboard.html';
+
+    function togglePw() {
+      const pw = document.getElementById('password');
+      pw.type = pw.type === 'password' ? 'text' : 'password';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('loginBtn');
+      const txt = document.getElementById('loginBtnText');
+      const err = document.getElementById('loginError');
+      err.style.display = 'none';
+      txt.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> Authenticating…';
+      btn.disabled = true;
+
+      try {
+        const data = await api.post('/auth/login', {
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+        });
+
+        // Store User identity, JWT Token, and granular permissions
+        Auth.setUser({
+          userID: data.userID,
+          username: data.username,
+          role: data.role,
+          roleID: data.roleID,
+          permissions: data.permissions || []
+        }, data.token);
+
+        // Redirect to role-specific dashboard or default dashboard
+        window.location.href = data.dashboardPath || '/dashboard.html';
+      } catch (ex) {
+        err.textContent = ex.message || 'Invalid username or password.';
+        err.style.display = 'block';
+        txt.textContent = 'Sign In to Dashboard';
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

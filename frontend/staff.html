@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Staff Management</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Department Staff</h2>
+        <p>Manage medical officers, pathologists, nurses, and lab personnel</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('staffModal');resetStaffForm()">+ Add Staff Member</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="card mb-3">
+        <div class="card-title mb-2">👥 Department Case Workload Summary (vw_StaffCaseWorkload)</div>
+        <div id="workloadSummaryRoot"></div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Staff ID</th>
+                <th>Full Name</th>
+                <th>Role</th>
+                <th>SLMC Reg No</th>
+                <th>Department</th>
+                <th>Email</th>
+                <th>Contact</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="staffTableBody">
+              <tr><td colspan="9"><div class="loading-overlay"><div class="spinner"></div><span>Loading staff list…</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add / Edit Staff -->
+<div class="modal-overlay" id="staffModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title" id="staffModalTitle">👥 Add Staff Member</div>
+      <button class="modal-close" onclick="Modal.close('staffModal')">✕</button>
+    </div>
+    <form onsubmit="handleSaveStaff(event)">
+      <input type="hidden" id="editStaffID">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" id="sFullName" class="form-control" placeholder="e.g. Dr. Kamal Perera" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role *</label>
+            <select id="sRole" class="form-control" required>
+              <option value="JudicialMedicalOfficer">Judicial Medical Officer (JMO)</option>
+              <option value="Pathologist">Pathologist</option>
+              <option value="Nurse">Nurse</option>
+              <option value="EvidenceOfficer">Evidence Officer</option>
+              <option value="LabTechnician">Lab Technician</option>
+              <option value="Clerk">Clerk</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">SLMC Reg No (Medical Council)</label>
+            <input type="text" id="sSLMC" class="form-control" placeholder="e.g. SLMC12345">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Department</label>
+            <input type="text" id="sDepartment" class="form-control" value="Forensic Medicine">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="sEmail" class="form-control" placeholder="e.g. kamal@forensys.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Contact Number</label>
+            <input type="text" id="sContactNo" class="form-control" placeholder="e.g. 0771234567">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('staffModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Staff Member</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('staff.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('staff.html');
+
+  let allStaff = [];
+
+  async function init() {
+    await loadStaff();
+    await loadWorkload();
+  }
+
+  async function loadStaff() {
+    const tbody = document.getElementById('staffTableBody');
+    try {
+      allStaff = await api.get('/staff');
+      if (!allStaff.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="table-empty"><div class="table-empty-icon">👥</div>No staff members found</td></tr>';
+        return;
+      }
+      tbody.innerHTML = allStaff.map(s => `
+        <tr>
+          <td><span class="mono">STF-${s.StaffID}</span></td>
+          <td class="text-main">${s.FullName}</td>
+          <td><span class="badge badge-purple">${s.Role}</span></td>
+          <td><span class="mono">${s.SLMCRegNo || '—'}</span></td>
+          <td>${s.Department || '—'}</td>
+          <td>${s.Email || '—'}</td>
+          <td>${s.ContactNo || '—'}</td>
+          <td>${statusBadge(s.IsActive ? 'Active' : 'Inactive')}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="editStaff(${s.StaffID})">Edit</button>
+            ${s.IsActive ? `<button class="btn btn-danger btn-sm" onclick="deactivateStaff(${s.StaffID})">Deactivate</button>` : ''}
+          </td>
+        </tr>`).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="9" class="table-empty text-danger">${err.message}</td></tr>`;
+    }
+  }
+
+  async function loadWorkload() {
+    const root = document.getElementById('workloadSummaryRoot');
+    try {
+      const data = await api.get('/views/staff-workload');
+      if (!data.length) { root.innerHTML = '<div class="text-muted text-xs">No workload metrics available</div>'; return; }
+      root.innerHTML = `<div class="grid-auto">` +
+        data.map(w => `
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:0.75rem 1rem">
+            <div class="text-main font-semibold">${w.FullName}</div>
+            <div class="text-xs text-muted mb-1">${w.Role}</div>
+            <div class="text-primary font-mono font-bold">${w.TotalCases} Total Cases Handled</div>
+          </div>`).join('') + `</div>`;
+    } catch(e) {}
+  }
+
+  function resetStaffForm() {
+    document.getElementById('editStaffID').value = '';
+    document.getElementById('staffModalTitle').textContent = '👥 Add Staff Member';
+    document.getElementById('sFullName').value = '';
+    document.getElementById('sRole').value = 'JudicialMedicalOfficer';
+    document.getElementById('sSLMC').value = '';
+    document.getElementById('sDepartment').value = 'Forensic Medicine';
+    document.getElementById('sEmail').value = '';
+    document.getElementById('sContactNo').value = '';
+  }
+
+  function editStaff(id) {
+    const s = allStaff.find(x => x.StaffID === id);
+    if (!s) return;
+    document.getElementById('editStaffID').value = s.StaffID;
+    document.getElementById('staffModalTitle').textContent = '✏️ Edit Staff Member';
+    document.getElementById('sFullName').value = s.FullName || '';
+    document.getElementById('sRole').value = s.Role || 'JudicialMedicalOfficer';
+    document.getElementById('sSLMC').value = s.SLMCRegNo || '';
+    document.getElementById('sDepartment').value = s.Department || 'Forensic Medicine';
+    document.getElementById('sEmail').value = s.Email || '';
+    document.getElementById('sContactNo').value = s.ContactNo || '';
+    Modal.open('staffModal');
+  }
+
+  async function handleSaveStaff(e) {
+    e.preventDefault();
+    const sid = document.getElementById('editStaffID').value;
+    const payload = {
+      fullName: document.getElementById('sFullName').value.trim(),
+      role: document.getElementById('sRole').value,
+      slmcRegNo: document.getElementById('sSLMC').value.trim() || null,
+      department: document.getElementById('sDepartment').value.trim() || null,
+      email: document.getElementById('sEmail').value.trim() || null,
+      contactNo: document.getElementById('sContactNo').value.trim() || null,
+    };
+    try {
+      if (sid) {
+        await api.put(`/staff/${sid}`, payload);
+        Toast.success('Staff details updated.');
+      } else {
+        await api.post('/staff', payload);
+        Toast.success('Staff member added.');
+      }
+      Modal.close('staffModal');
+      await loadStaff();
+      await loadWorkload();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to save staff');
+    }
+  }
+
+  async function deactivateStaff(id) {
+    if (!confirm('Deactivate this staff member?')) return;
+    try {
+      await api.delete(`/staff/${id}`);
+      Toast.success('Staff member deactivated (soft delete).');
+      await loadStaff();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to deactivate staff');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

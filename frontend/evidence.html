@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Forensic Evidence & Custody</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Evidence & Chain of Custody</h2>
+        <p>Log forensic evidence and track legal transfer movement</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('evidenceModal')">+ Log Evidence Item</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Item ID</th>
+                <th>Case Ref</th>
+                <th>Evidence Type</th>
+                <th>Description</th>
+                <th>Date Collected</th>
+                <th>Collected By</th>
+                <th>Storage Location</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="evidenceTableBody">
+              <tr><td colspan="9"><div class="loading-overlay"><div class="spinner"></div><span>Loading evidence items…</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Evidence -->
+<div class="modal-overlay" id="evidenceModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">🔒 Log New Evidence Item</div>
+      <button class="modal-close" onclick="Modal.close('evidenceModal')">✕</button>
+    </div>
+    <form onsubmit="handleAddEvidence(event)">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Clinical Case *</label>
+            <select id="evCaseID" class="form-control" required><option value="">Select Case...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Evidence Type *</label>
+            <select id="evType" class="form-control" required>
+              <option value="Biological">Biological (Blood/Swab/Hair)</option>
+              <option value="Clothing">Victim/Suspect Clothing</option>
+              <option value="Weapon">Assault Weapon / Tool</option>
+              <option value="Documentary">Paper / Legal Document</option>
+              <option value="Digital">Digital / Media File</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Collected By (Staff)</label>
+            <select id="evCollectedBy" class="form-control"><option value="">Select Staff...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date Collected</label>
+            <input type="date" id="evDateCollected" class="form-control">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Storage Location</label>
+          <input type="text" id="evStorage" class="form-control" placeholder="e.g. Evidence Locker A-3 / Cold Unit B">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description *</label>
+          <textarea id="evDescription" class="form-control" placeholder="Detailed physical description and initial seal serial number..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('evidenceModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Evidence</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Chain of Custody & Transfer -->
+<div class="modal-overlay" id="custodyModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title" id="custodyModalTitle">🔗 Chain of Custody History</div>
+      <button class="modal-close" onclick="Modal.close('custodyModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="transferEvID">
+      <div class="card mb-3" style="background:var(--bg-tertiary)">
+        <div class="card-title mb-2">Transfer Custody of Evidence</div>
+        <form onsubmit="handleTransferCustody(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Transferred By *</label>
+              <input type="text" id="transBy" class="form-control" placeholder="Officer / Staff Name" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Transferred To *</label>
+              <input type="text" id="transTo" class="form-control" placeholder="Target Lab / Court / Analyst" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Purpose (Keyword trigger for status) *</label>
+              <input type="text" id="transPurpose" class="form-control" placeholder="e.g. court submission / release to police / lab analysis" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Remarks</label>
+              <input type="text" id="transRemarks" class="form-control" placeholder="Seal numbers, transfer receipts...">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm mt-1">Record Transfer</button>
+        </form>
+      </div>
+
+      <div class="card-title mb-2">Audit Trail Timeline</div>
+      <div class="timeline" id="custodyTimeline"><div class="loading-overlay"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('evidence.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('evidence.html');
+
+  async function init() {
+    await loadEvidence();
+    try {
+      const [cases, staff] = await Promise.all([api.get('/cases'), api.get('/staff')]);
+      document.getElementById('evCaseID').innerHTML = '<option value="">Select Case...</option>' +
+        cases.map(c => `<option value="${c.CaseID}">${c.ReferenceNo} — ${c.PatientName || 'Patient'}</option>`).join('');
+      document.getElementById('evCollectedBy').innerHTML = '<option value="">Select Staff...</option>' +
+        staff.map(s => `<option value="${s.StaffID}">${s.FullName} (${s.Role})</option>`).join('');
+    } catch(e) {}
+  }
+
+  async function loadEvidence() {
+    const tbody = document.getElementById('evidenceTableBody');
+    try {
+      const data = await api.get('/evidence');
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="table-empty"><div class="table-empty-icon">🔒</div>No evidence logged</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(ev => `
+        <tr>
+          <td><span class="mono">EV-${ev.EvidenceID}</span></td>
+          <td><span class="mono">${ev.CaseID}</span></td>
+          <td><span class="badge badge-purple">${ev.EvidenceType}</span></td>
+          <td class="text-main">${truncate(ev.Description, 40)}</td>
+          <td>${fmtDate(ev.DateCollected)}</td>
+          <td>${ev.CollectorName || '—'}</td>
+          <td>${ev.StorageLocation || '—'}</td>
+          <td>${statusBadge(ev.Status)}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="openCustodyModal(${ev.EvidenceID})">Custody Trail</button>
+          </td>
+        </tr>`).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="9" class="table-empty text-danger">${err.message}</td></tr>`;
+    }
+  }
+
+  async function handleAddEvidence(e) {
+    e.preventDefault();
+    try {
+      const payload = {
+        caseID: document.getElementById('evCaseID').value,
+        evidenceType: document.getElementById('evType').value,
+        description: document.getElementById('evDescription').value.trim(),
+        dateCollected: document.getElementById('evDateCollected').value || null,
+        collectedBy: document.getElementById('evCollectedBy').value || null,
+        storageLocation: document.getElementById('evStorage').value.trim() || null,
+      };
+      await api.post('/evidence', payload);
+      Toast.success('Evidence item logged!');
+      Modal.close('evidenceModal');
+      await loadEvidence();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to log evidence');
+    }
+  }
+
+  async function openCustodyModal(evidenceID) {
+    document.getElementById('transferEvID').value = evidenceID;
+    document.getElementById('custodyModalTitle').textContent = `🔗 Chain of Custody: Item #EV-${evidenceID}`;
+    Modal.open('custodyModal');
+    await loadCustodyTrail(evidenceID);
+  }
+
+  async function loadCustodyTrail(evidenceID) {
+    const root = document.getElementById('custodyTimeline');
+    try {
+      const res = await api.get(`/evidence/${evidenceID}`);
+      const trail = res.custodyTrail || [];
+      if (!trail.length) {
+        root.innerHTML = '<div class="table-empty">No custody transfers recorded yet</div>';
+        return;
+      }
+      root.innerHTML = trail.map(t => `
+        <div class="timeline-item">
+          <div class="timeline-date">${fmtDateTime(t.TransferDateTime)}</div>
+          <div class="timeline-content">
+            <div><strong>Transferred:</strong> ${t.TransferredBy || '—'} → <strong>${t.TransferredTo}</strong></div>
+            <div><strong>Purpose:</strong> ${t.Purpose || '—'}</div>
+            ${t.Remarks ? `<div class="text-xs text-muted">Remarks: ${t.Remarks}</div>` : ''}
+          </div>
+        </div>`).join('');
+    } catch(err) {
+      root.innerHTML = `<div class="table-empty text-danger">${err.message}</div>`;
+    }
+  }
+
+  async function handleTransferCustody(e) {
+    e.preventDefault();
+    const evID = document.getElementById('transferEvID').value;
+    try {
+      const payload = {
+        transferredBy: document.getElementById('transBy').value.trim(),
+        transferredTo: document.getElementById('transTo').value.trim(),
+        purpose: document.getElementById('transPurpose').value.trim(),
+        remarks: document.getElementById('transRemarks').value.trim(),
+      };
+      await api.post(`/evidence/${evID}/transfer`, payload);
+      Toast.success('Custody transfer recorded! Evidence status updated by trigger.');
+      document.getElementById('transBy').value = '';
+      document.getElementById('transTo').value = '';
+      document.getElementById('transPurpose').value = '';
+      document.getElementById('transRemarks').value = '';
+      await loadCustodyTrail(evID);
+      await loadEvidence();
+    } catch(err) {
+      Toast.error(err.message || 'Transfer failed');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

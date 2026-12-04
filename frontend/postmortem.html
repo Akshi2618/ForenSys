@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Postmortem Cases & Autopsy</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Postmortem & Autopsy</h2>
+        <p>Postmortem inquest records, cause of death WHO/ICD classification, and verdicts</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('pmCaseModal')">+ Register PM Case</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Inquest No</th>
+                <th>Deceased Name</th>
+                <th>Pathologist</th>
+                <th>Inquest Date</th>
+                <th>Type of Death</th>
+                <th>Manner of Death</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pmTableBody">
+              <tr><td colspan="8"><div class="loading-overlay"><div class="spinner"></div><span>Loading postmortem cases…</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Register PM Case -->
+<div class="modal-overlay" id="pmCaseModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">🏥 Register Postmortem Case</div>
+      <button class="modal-close" onclick="Modal.close('pmCaseModal')">✕</button>
+    </div>
+    <form onsubmit="handleRegisterPMCase(event)">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Deceased Patient *</label>
+            <select id="pmPatientID" class="form-control" required><option value="">Select Deceased Patient...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Inquest Number *</label>
+            <input type="text" id="pmInquestNo" class="form-control" placeholder="e.g. INQ/2026/003" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Pathologist (Staff) *</label>
+            <select id="pmStaffID" class="form-control" required><option value="">Select Pathologist...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Inquest Date *</label>
+            <input type="date" id="pmDateOfInquest" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Type of Death *</label>
+          <select id="pmTypeOfDeath" class="form-control" required>
+            <option value="Homicide">Suspected Homicide</option>
+            <option value="Suicide">Suspected Suicide</option>
+            <option value="Accidental">Accidental</option>
+            <option value="Natural">Natural Causes</option>
+            <option value="Unnatural">Unnatural / Sudden</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('pmCaseModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Register Autopsy Case</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: PM Record Editor & Finalizer -->
+<div class="modal-overlay" id="pmRecordModal">
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <div class="modal-title" id="pmRecordModalTitle">📋 Autopsy Findings & Cause of Death Record</div>
+      <button class="modal-close" onclick="Modal.close('pmRecordModal')">✕</button>
+    </div>
+    <form onsubmit="handleSavePMRecord(event)">
+      <input type="hidden" id="recPMCaseID">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">External Examination Findings</label>
+            <textarea id="recExternal" class="form-control" placeholder="Rigor mortis, livor mortis, wounds, skin changes..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Internal Autopsy Findings</label>
+            <textarea id="recInternal" class="form-control" placeholder="Organ dissection, thoracic/abdominal cavity, cranial examination..."></textarea>
+          </div>
+        </div>
+        <div class="card mb-3" style="background:var(--bg-tertiary)">
+          <div class="card-title mb-2">Cause of Death (WHO International Form of Medical Certificate of Cause of Death)</div>
+          <div class="form-group">
+            <label class="form-label">Cause 1a: Disease or condition directly leading to death *</label>
+            <input type="text" id="recCause1a" class="form-control" placeholder="e.g. Haemothorax" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cause 1b: Antecedent causes / underlying conditions</label>
+            <input type="text" id="recCause1b" class="form-control" placeholder="e.g. Multiple stab wounds to chest">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cause 1c: Further antecedent condition</label>
+            <input type="text" id="recCause1c" class="form-control" placeholder="e.g. Assault with sharp object">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Part II: Other significant conditions contributing to death</label>
+            <input type="text" id="recCause2" class="form-control" placeholder="e.g. Coronary artery disease">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Manner of Death</label>
+            <select id="recManner" class="form-control">
+              <option value="Homicide">Homicide</option>
+              <option value="Suicide">Suicide</option>
+              <option value="Accident">Accident</option>
+              <option value="Natural">Natural</option>
+              <option value="Undetermined">Undetermined</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Verdict Status</label>
+            <select id="recStatus" class="form-control">
+              <option value="Draft">Draft (In Progress)</option>
+              <option value="Finalized">Finalized (Triggers Case Completion)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Judicial Verdict Summary</label>
+          <textarea id="recVerdict" class="form-control" placeholder="Final official autopsy opinion..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('pmRecordModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Autopsy Findings</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('postmortem.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('postmortem.html');
+
+  async function init() {
+    await loadPMCases();
+    try {
+      const [pts, staff] = await Promise.all([api.get('/patients'), api.get('/staff')]);
+      document.getElementById('pmPatientID').innerHTML = '<option value="">Select Deceased Patient...</option>' +
+        pts.filter(p => p.PersonStatus === 'Deceased' || true).map(p => `<option value="${p.PatientID}">${p.FullName} (${p.NIC || 'No NIC'})</option>`).join('');
+      document.getElementById('pmStaffID').innerHTML = '<option value="">Select Pathologist...</option>' +
+        staff.filter(s => s.Role === 'Pathologist' || true).map(s => `<option value="${s.StaffID}">${s.FullName} (${s.Role})</option>`).join('');
+    } catch(e) {}
+  }
+
+  async function loadPMCases() {
+    const tbody = document.getElementById('pmTableBody');
+    try {
+      const data = await api.get('/postmortem');
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="table-empty"><div class="table-empty-icon">🏥</div>No postmortem cases found</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(pm => `
+        <tr>
+          <td><span class="mono">${pm.InquestNo}</span></td>
+          <td class="text-main">${pm.DeceasedName || '—'}</td>
+          <td>${pm.Pathologist || '—'}</td>
+          <td>${fmtDate(pm.DateOfInquest)}</td>
+          <td><span class="badge badge-purple">${pm.TypeOfDeath || 'Autopsy'}</span></td>
+          <td>${pm.MannerOfDeath || '—'}</td>
+          <td>${statusBadge(pm.Status)}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="openPMRecordModal(${pm.PMCaseID})">Autopsy Findings</button>
+          </td>
+        </tr>`).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="8" class="table-empty text-danger">${err.message}</td></tr>`;
+    }
+  }
+
+  async function handleRegisterPMCase(e) {
+    e.preventDefault();
+    try {
+      const payload = {
+        patientID: document.getElementById('pmPatientID').value,
+        staffID: document.getElementById('pmStaffID').value,
+        inquestNo: document.getElementById('pmInquestNo').value.trim(),
+        dateOfInquest: document.getElementById('pmDateOfInquest').value,
+        typeOfDeath: document.getElementById('pmTypeOfDeath').value,
+      };
+      await api.post('/postmortem', payload);
+      Toast.success('Postmortem case registered via stored procedure!');
+      Modal.close('pmCaseModal');
+      await loadPMCases();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to register PM case');
+    }
+  }
+
+  async function openPMRecordModal(pmCaseID) {
+    document.getElementById('recPMCaseID').value = pmCaseID;
+    document.getElementById('pmRecordModalTitle').textContent = `📋 Autopsy Findings: Case #${pmCaseID}`;
+    try {
+      const res = await api.get(`/postmortem/${pmCaseID}`);
+      document.getElementById('recExternal').value = res.ExternalFindings || '';
+      document.getElementById('recInternal').value = res.InternalFindings || '';
+      document.getElementById('recCause1a').value = res.CauseOfDeath_Ia || '';
+      document.getElementById('recCause1b').value = res.CauseOfDeath_Ib || '';
+      document.getElementById('recCause1c').value = res.CauseOfDeath_Ic || '';
+      document.getElementById('recCause2').value = res.CauseOfDeath_II || '';
+      document.getElementById('recManner').value = res.MannerOfDeath || 'Homicide';
+      document.getElementById('recVerdict').value = res.Verdict || '';
+      document.getElementById('recStatus').value = res.Status === 'Completed' ? 'Finalized' : 'Draft';
+      Modal.open('pmRecordModal');
+    } catch(err) {
+      Modal.open('pmRecordModal');
+    }
+  }
+
+  async function handleSavePMRecord(e) {
+    e.preventDefault();
+    const pmCaseID = document.getElementById('recPMCaseID').value;
+    const payload = {
+      externalFindings: document.getElementById('recExternal').value.trim(),
+      internalFindings: document.getElementById('recInternal').value.trim(),
+      causeOfDeath_Ia: document.getElementById('recCause1a').value.trim(),
+      causeOfDeath_Ib: document.getElementById('recCause1b').value.trim(),
+      causeOfDeath_Ic: document.getElementById('recCause1c').value.trim(),
+      causeOfDeath_II: document.getElementById('recCause2').value.trim(),
+      mannerOfDeath: document.getElementById('recManner').value,
+      verdict: document.getElementById('recVerdict').value.trim(),
+      status: document.getElementById('recStatus').value,
+    };
+    try {
+      // Try update first
+      await api.put(`/postmortem/${pmCaseID}/record`, payload);
+      Toast.success('PM record updated!');
+      Modal.close('pmRecordModal');
+      await loadPMCases();
+    } catch(err) {
+      // If record didn't exist yet, create
+      try {
+        await api.post(`/postmortem/${pmCaseID}/record`, payload);
+        Toast.success('PM record created!');
+        Modal.close('pmRecordModal');
+        await loadPMCases();
+      } catch(err2) {
+        Toast.error(err2.message || 'Failed to save PM record');
+      }
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

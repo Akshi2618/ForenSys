@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Clinical Examinations</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2>Clinical Examinations</h2>
+        <p>Record clinical exam findings & update case status</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="Modal.open('examModal')">+ Add Examination</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="search-bar">
+        <select class="filter-select" id="caseSelectFilter" onchange="loadExaminations()">
+          <option value="">Select Clinical Case...</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Exam ID</th>
+                <th>Case Ref</th>
+                <th>Exam Date</th>
+                <th>Exam Type</th>
+                <th>Examiner (Staff)</th>
+                <th>Clinical Findings</th>
+              </tr>
+            </thead>
+            <tbody id="examTableBody">
+              <tr><td colspan="6" class="table-empty">Select a case above to view examinations</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Examination -->
+<div class="modal-overlay" id="examModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">🔬 Record Clinical Examination</div>
+      <button class="modal-close" onclick="Modal.close('examModal')">✕</button>
+    </div>
+    <form onsubmit="handleAddExam(event)">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Clinical Case *</label>
+            <select id="examCaseID" class="form-control" required><option value="">Select Case...</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Examiner (Staff) *</label>
+            <select id="examStaffID" class="form-control" required><option value="">Select Staff...</option></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Examination Type</label>
+          <select id="examType" class="form-control">
+            <option value="Clinical">Clinical General</option>
+            <option value="SexualAssault">Sexual Assault Protocol</option>
+            <option value="AccidentInjury">Accident Injury Assessment</option>
+            <option value="ToxicologyEvaluation">Toxicology Evaluation</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Clinical Findings *</label>
+          <textarea id="examFindings" class="form-control" placeholder="Detailed physical, anatomical, and pathological findings..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="Modal.close('examModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Examination</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  Auth.require('examination.read');
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('examinations.html');
+
+  async function init() {
+    try {
+      const [cases, staff] = await Promise.all([api.get('/cases'), api.get('/staff')]);
+      const caseOpts = cases.map(c => `<option value="${c.CaseID}">${c.ReferenceNo} — ${c.PatientName || 'Patient'}</option>`).join('');
+      document.getElementById('caseSelectFilter').innerHTML = '<option value="">All Cases...</option>' + caseOpts;
+      document.getElementById('examCaseID').innerHTML = '<option value="">Select Case...</option>' + caseOpts;
+      document.getElementById('examStaffID').innerHTML = '<option value="">Select Staff...</option>' +
+        staff.map(s => `<option value="${s.StaffID}">${s.FullName} (${s.Role})</option>`).join('');
+    } catch(e) {}
+    await loadExaminations();
+  }
+
+  async function loadExaminations() {
+    const caseID = document.getElementById('caseSelectFilter').value;
+    const tbody = document.getElementById('examTableBody');
+    if (!caseID) {
+      tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Select a specific case from the dropdown above to view findings</td></tr>';
+      return;
+    }
+    try {
+      const data = await api.get(`/examinations?caseID=${caseID}`);
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No examinations recorded for this case yet</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(e => `
+        <tr>
+          <td><span class="mono">EX-${e.ExaminationID}</span></td>
+          <td><span class="mono">${e.CaseID}</span></td>
+          <td>${fmtDateTime(e.ExaminationDate)}</td>
+          <td><span class="badge badge-blue">${e.ExaminationType||'Clinical'}</span></td>
+          <td>${e.ExaminerName||'Staff #'+e.StaffID}</td>
+          <td>${e.Findings||'—'}</td>
+        </tr>`).join('');
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="table-empty text-danger">${err.message}</td></tr>`;
+    }
+  }
+
+  async function handleAddExam(e) {
+    e.preventDefault();
+    try {
+      const payload = {
+        caseID: document.getElementById('examCaseID').value,
+        staffID: document.getElementById('examStaffID').value,
+        examinationType: document.getElementById('examType').value,
+        findings: document.getElementById('examFindings').value.trim(),
+      };
+      await api.post('/examinations', payload);
+      Toast.success('Examination saved! Case status updated to Under Examination.');
+      Modal.close('examModal');
+      document.getElementById('caseSelectFilter').value = payload.caseID;
+      await loadExaminations();
+    } catch(err) {
+      Toast.error(err.message || 'Failed to record examination');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

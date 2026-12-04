@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>403 Access Denied — ForenSys</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-dark, #0b0f19);
+      color: var(--text-primary, #f1f5f9);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .denied-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(239, 68, 68, 0.15);
+      border-radius: 16px;
+      padding: 40px 48px;
+      max-width: 520px;
+      text-align: center;
+      backdrop-filter: blur(12px);
+    }
+    .denied-icon {
+      font-size: 72px;
+      margin-bottom: 16px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #ef4444;
+      margin: 0 0 12px 0;
+    }
+    p {
+      color: #94a3b8;
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    .btn-danger-outline {
+      background: transparent;
+      border: 1px solid #ef4444;
+      color: #ef4444;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .btn-danger-outline:hover {
+      background: rgba(239, 68, 68, 0.15);
+    }
+    .btn-primary-custom {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: white;
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      border: none;
+    }
+    .btn-primary-custom:hover {
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="denied-card">
+    <div class="denied-icon">🚫</div>
+    <h1>403 Forbidden</h1>
+    <p>
+      <strong>Access Denied.</strong> You do not possess the required hospital security permissions to access this page or resource. This security incident has been logged.
+    </p>
+    <div class="btn-group">
+      <a href="javascript:history.back()" class="btn-danger-outline">Go Back</a>
+      <a href="/dashboard.html" class="btn-primary-custom">Return to My Dashboard</a>
+    </div>
+  </div>
+</body>
+</html>

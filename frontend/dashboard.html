@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForenSys — Dynamic Role Dashboard</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .role-banner {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+    .role-title-group {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .role-avatar-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      box-shadow: 0 0 18px rgba(59, 130, 246, 0.45);
+    }
+    .role-info-name {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .role-info-title {
+      font-size: 0.88rem;
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .role-perms-tag {
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      color: #93c5fd;
+      padding: 0.4rem 0.85rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .action-btn-bar {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-root"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2 id="dashRoleHeader">Dashboard</h2>
+        <p id="dashRoleSub">Role-tailored operations workspace</p>
+      </div>
+      <div class="topbar-actions">
+        <span id="currentDate" class="text-sm text-muted"></span>
+        <button class="btn btn-ghost btn-sm" onclick="loadRoleDashboard()">↻ Refresh</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <!-- Active Role Banner -->
+      <div class="role-banner">
+        <div class="role-title-group">
+          <div class="role-avatar-badge" id="roleIcon">⚕️</div>
+          <div>
+            <div class="role-info-name" id="userNameDisplay">Welcome User</div>
+            <div class="role-info-title" id="userRoleBadge">Authenticated Hospital Role</div>
+          </div>
+        </div>
+        <div>
+          <span class="role-perms-tag" id="permCountTag">🔒 Role Access</span>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons Bar for this Role -->
+      <div class="action-btn-bar" id="roleActionsBar"></div>
+
+      <!-- Dynamic Role-Specific Stats Grid -->
+      <div class="stats-grid" id="roleStatsGrid"></div>
+
+      <!-- Dynamic Role-Specific Widgets / Content Sections -->
+      <div class="grid-2" style="gap:1.25rem; margin-top:1.25rem" id="roleWidgetsGridPrimary"></div>
+      <div class="grid-2" style="gap:1.25rem; margin-top:1.25rem" id="roleWidgetsGridSecondary"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  const user = Auth.require();
+  document.getElementById('sidebar-root').innerHTML = buildSidebar('dashboard.html');
+  document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+
+  const ROLE_CONFIGS = {
+    'Admin': {
+      title: 'System Administration & Security Control Center',
+      sub: 'Manage staff accounts, inspect security audit trails, and oversee automated database backups.',
+      icon: '👑',
+      badge: 'System Administrator',
+      actions: [
+        { label: '👥 Staff Directory', href: '/staff.html', cls: 'btn-ghost' },
+        { label: '🛡️ View Security Audit Logs', href: '/audit.html', cls: 'btn-ghost' },
+        { label: '📦 Database Backups & Recovery', href: '/audit.html', cls: 'btn-primary' }
+      ]
+    },
+    'JudicialMedicalOfficer': {
+      title: 'Judicial Medical Officer Workspace',
+      sub: 'Examine clinical cases, issue MLEF certificates, and prepare court reports.',
+      icon: '🩺',
+      badge: 'Judicial Medical Officer (JMO)',
+      actions: [
+        { label: '🗂️ View Clinical Cases', href: '/cases.html', cls: 'btn-primary' },
+        { label: '🔬 Record Examination', href: '/examinations.html', cls: 'btn-ghost' },
+        { label: '📋 Issue MLEF', href: '/mlef.html', cls: 'btn-ghost' },
+        { label: '⚖️ Court Reports', href: '/reports.html', cls: 'btn-ghost' }
+      ]
+    },
+    'Pathologist': {
+      title: 'Forensic Pathology & Autopsy Portal',
+      sub: 'Perform postmortem autopsies, record Cause of Death, and review lab histology.',
+      icon: '🔬',
+      badge: 'Forensic Pathologist',
+      actions: [
+        { label: '🏥 Postmortem Cases', href: '/postmortem.html', cls: 'btn-primary' },
+        { label: '🧪 Laboratory Tests', href: '/laboratory.html', cls: 'btn-ghost' },
+        { label: '⚖️ Autopsy Reports', href: '/reports.html', cls: 'btn-ghost' }
+      ]
+    },
+    'Nurse': {
+      title: 'Clinical Nursing & Patient Intake Center',
+      sub: 'Manage patient registration, check-ins, and assist examination workflows.',
+      icon: '👩‍⚕️',
+      badge: 'Clinical Nurse',
+      actions: [
+        { label: '🧑‍⚕️ Register Patient', href: '/patients.html', cls: 'btn-primary' },
+        { label: '🗂️ Clinical Cases', href: '/cases.html', cls: 'btn-ghost' },
+        { label: '🔬 Examinations', href: '/examinations.html', cls: 'btn-ghost' }
+      ]
+    },
+    'EvidenceOfficer': {
+      title: 'Evidence Vault & Chain of Custody Center',
+      sub: 'Log evidence items, track chain of custody, and manage court exhibit transfers.',
+      icon: '🔒',
+      badge: 'Evidence Custody Officer',
+      actions: [
+        { label: '🔒 Log Evidence Item', href: '/evidence.html', cls: 'btn-primary' },
+        { label: '📜 Chain of Custody Trail', href: '/evidence.html', cls: 'btn-ghost' }
+      ]
+    },
+    'LabTechnician': {
+      title: 'Forensic Laboratory Testing Workspace',
+      sub: 'Process requested laboratory tests, analyze samples, and record official lab results.',
+      icon: '🧪',
+      badge: 'Laboratory Technician',
+      actions: [
+        { label: '🧪 Pending Test Queue', href: '/laboratory.html', cls: 'btn-primary' },
+        { label: '✍️ Record Test Results', href: '/laboratory.html', cls: 'btn-ghost' }
+      ]
+    },
+    'Clerk': {
+      title: 'Department Intake & Case Registration Desk',
+      sub: 'Register incoming patients, intake clinical case files, and draft court documents.',
+      icon: '📋',
+      badge: 'Department Clerk',
+      actions: [
+        { label: '🧑‍⚕️ Register New Patient', href: '/patients.html', cls: 'btn-primary' },
+        { label: '🗂️ Register Clinical Case', href: '/cases.html', cls: 'btn-ghost' },
+        { label: '📋 Draft MLEF Form', href: '/mlef.html', cls: 'btn-ghost' }
+      ]
+    }
+  };
+
+  async function loadRoleDashboard() {
+    if (!user) return;
+    const role = user.role || 'Admin';
+    const cfg = ROLE_CONFIGS[role] || ROLE_CONFIGS['Admin'];
+
+    document.getElementById('dashRoleHeader').textContent = cfg.title;
+    document.getElementById('dashRoleSub').textContent = cfg.sub;
+    document.getElementById('roleIcon').textContent = cfg.icon;
+    document.getElementById('userNameDisplay').textContent = `Welcome, ${user.username}`;
+    document.getElementById('userRoleBadge').textContent = cfg.badge;
+
+    const permCount = Array.isArray(user.permissions) ? user.permissions.length : 0;
+    document.getElementById('permCountTag').textContent = role === 'Admin' 
+      ? '🛡️ Full System Administration' 
+      : `🔑 ${permCount} Granted Permissions`;
+
+    // Render Quick Action Buttons
+    document.getElementById('roleActionsBar').innerHTML = cfg.actions.map(a => 
+      `<a href="${a.href}" class="btn ${a.cls} btn-sm">${a.label}</a>`
+    ).join('');
+
+    // Load Tailored Content per Role
+    if (role === 'Admin') {
+      await loadAdminDashboard();
+    } else if (role === 'JudicialMedicalOfficer') {
+      await loadJMODashboard();
+    } else if (role === 'Pathologist') {
+      await loadPathologistDashboard();
+    } else if (role === 'Nurse') {
+      await loadNurseDashboard();
+    } else if (role === 'EvidenceOfficer') {
+      await loadEvidenceDashboard();
+    } else if (role === 'LabTechnician') {
+      await loadLabTechnicianDashboard();
+    } else if (role === 'Clerk') {
+      await loadClerkDashboard();
+    } else {
+      await loadAdminDashboard();
+    }
+  }
+
+  /* ── 1. Admin Dashboard Renderer ─────────────────────────── */
+  async function loadAdminDashboard() {
+    const [staff, logs, backups, cases] = await Promise.all([
+      api.get('/staff').catch(() => []),
+      api.get('/audit').catch(() => []),
+      api.get('/backup').catch(() => []),
+      api.get('/cases').catch(() => [])
+    ]);
+
+    document.getElementById('roleStatsGrid').innerHTML = `
+      <div class="stat-card blue animate-in"><div class="stat-icon">👥</div><div class="stat-label">Active Staff</div><div class="stat-value">${staff.length}</div><div class="stat-sub">Hospital Staff</div></div>
+      <div class="stat-card purple animate-in"><div class="stat-icon">🛡️</div><div class="stat-label">Audit Logs</div><div class="stat-value">${logs.length}</div><div class="stat-sub">Recorded Events</div></div>
+      <div class="stat-card green animate-in"><div class="stat-icon">📦</div><div class="stat-label">DB Backups</div><div class="stat-value">${backups.length}</div><div class="stat-sub">Snapshots</div></div>
+      <div class="stat-card amber animate-in"><div class="stat-icon">🗂️</div><div class="stat-label">Total Cases</div><div class="stat-value">${cases.length}</div><div class="stat-sub">Clinical & PM</div></div>
+    `;
+
+    document.getElementById('roleWidgetsGridPrimary').innerHTML = `
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">👥 Staff Directory Overview</div><a href="/staff.html" class="btn btn-ghost btn-sm">Manage Staff →</a></div>
+        <div>${staff.slice(0, 5).map(s => `
+          <div class="activity-item">
+            <div><strong>${s.FullName}</strong> <span class="text-xs text-muted">(${s.Role})</span><div class="text-xs text-muted">${s.Department || 'Forensic Medicine'} · ${s.ContactNo || ''}</div></div>
+          </div>`).join('')}</div>
+      </div>
+
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🛡️ Recent Security Audit Logs</div><a href="/audit.html" class="btn btn-ghost btn-sm">Full Trail →</a></div>
+        <div>${logs.slice(0, 5).map(l => `
+          <div class="activity-item">
+            <div><strong>${l.Username}</strong> <span class="badge badge-purple">${l.ActionType}</span><div class="text-xs text-muted">${l.Details || ''} · ${fmtDateTime(l.ActionDateTime)}</div></div>
+          </div>`).join('')}</div>
+      </div>
+    `;
+
+    document.getElementById('roleWidgetsGridSecondary').innerHTML = `
+      <div class="card animate-in" style="grid-column: span 2">
+        <div class="card-header"><div class="card-title">📦 Database Backup Status & Immediate Recovery</div><a href="/audit.html" class="btn btn-ghost btn-sm">Open Backup Center →</a></div>
+        <div class="d-flex align-center justify-between" style="padding: 1rem 0">
+          <div><div><strong>System Database:</strong> <span class="mono">ForenSys_db</span></div><div class="text-xs text-muted">Available backup files: ${backups.length}</div></div>
+          <button class="btn btn-primary btn-sm" onclick="triggerImmediateBackup()">📦 Generate SQL Backup Now</button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ── 2. JMO Dashboard Renderer ───────────────────────────── */
+  async function loadJMODashboard() {
+    const [cases, exams, mlef, rpts] = await Promise.all([
+      api.get('/cases').catch(() => []),
+      api.get('/examinations').catch(() => []),
+      api.get('/mlef').catch(() => []),
+      api.get('/reports').catch(() => [])
+    ]);
+
+    const openCases = cases.filter(c => c.Status === 'Open').length;
+    document.getElementById('roleStatsGrid').innerHTML = `
+      <div class="stat-card blue animate-in"><div class="stat-icon">🗂️</div><div class="stat-label">Clinical Cases</div><div class="stat-value">${cases.length}</div><div class="stat-sub">Assigned Cases</div></div>
+      <div class="stat-card amber animate-in"><div class="stat-icon">⏳</div><div class="stat-label">Open Cases</div><div class="stat-value">${openCases}</div><div class="stat-sub">Pending Examination</div></div>
+      <div class="stat-card green animate-in"><div class="stat-icon">🔬</div><div class="stat-label">Examinations</div><div class="stat-value">${exams.length}</div><div class="stat-sub">Recorded</div></div>
+      <div class="stat-card purple animate-in"><div class="stat-icon">⚖️</div><div class="stat-label">Court Reports</div><div class="stat-value">${rpts.length}</div><div class="stat-sub">Issued/Dispatched</div></div>
+    `;
+
+    document.getElementById('roleWidgetsGridPrimary').innerHTML = `
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🗂️ Active Clinical Cases</div><a href="/cases.html" class="btn btn-ghost btn-sm">View All →</a></div>
+        <div>${cases.slice(0, 5).map(c => `
+          <div class="activity-item">
+            <div><strong>${c.PatientName || '—'}</strong> <span class="mono text-xs">(${c.ReferenceNo})</span><div>${statusBadge(c.Status)} <span class="text-xs text-muted">${c.CaseTypeName}</span></div></div>
+            <a href="/cases.html" class="btn btn-ghost btn-sm ml-auto">View</a>
+          </div>`).join('')}</div>
+      </div>
+
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">📋 Issued MLEF Records</div><a href="/mlef.html" class="btn btn-ghost btn-sm">View All →</a></div>
+        <div>${mlef.slice(0, 5).map(m => `
+          <div class="activity-item">
+            <div><strong>${m.MLEFNumber}</strong> <span class="text-xs text-muted">(${m.PatientName})</span><div class="text-xs text-muted">Harm: ${m.CategoryOfHurt || 'Hurt'} · Issued: ${fmtDate(m.IssuedDate)}</div></div>
+          </div>`).join('')}</div>
+      </div>
+    `;
+
+    document.getElementById('roleWidgetsGridSecondary').innerHTML = `
+      <div class="card animate-in" style="grid-column: span 2">
+        <div class="card-header"><div class="card-title">⚖️ Medico-Legal Reports for High Court Submission</div><a href="/reports.html" class="btn btn-ghost btn-sm">View All Reports →</a></div>
+        <div>${rpts.slice(0, 4).map(r => `
+          <div class="activity-item">
+            <div><strong>${r.SerialNo || 'MLR'}</strong> — ${r.CourtName}<div class="text-xs text-muted">Case: ${r.ReferenceNo} · Trial: ${fmtDate(r.TrialDate)} · Status: ${statusBadge(r.Status)}</div></div>
+          </div>`).join('')}</div>
+      </div>
+    `;
+  }
+
+  /* ── 3. Pathologist Dashboard Renderer ──────────────────── */
+  async function loadPathologistDashboard() {
+    const [pmCases, labs] = await Promise.all([
+      api.get('/postmortem').catch(() => []),
+      api.get('/laboratory').catch(() => [])
+    ]);
+
+    const scheduled = pmCases.filter(p => p.Status === 'Scheduled').length;
+    const pendingLabs = labs.filter(l => !l.DateReceived).length;
+
+    document.getElementById('roleStatsGrid').innerHTML = `
+      <div class="stat-card blue animate-in"><div class="stat-icon">🏥</div><div class="stat-label">Autopsy Cases</div><div class="stat-value">${pmCases.length}</div><div class="stat-sub">Postmortem Total</div></div>
+      <div class="stat-card amber animate-in"><div class="stat-icon">⏳</div><div class="stat-label">Scheduled</div><div class="stat-value">${scheduled}</div><div class="stat-sub">Pending Autopsy</div></div>
+      <div class="stat-card purple animate-in"><div class="stat-icon">🧪</div><div class="stat-label">Pending Lab Tests</div><div class="stat-value">${pendingLabs}</div><div class="stat-sub">Histology / Tox</div></div>
+    `;
+
+    document.getElementById('roleWidgetsGridPrimary').innerHTML = `
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🏥 Scheduled & Active Autopsies</div><a href="/postmortem.html" class="btn btn-ghost btn-sm">Manage Autopsies →</a></div>
+        <div>${pmCases.slice(0, 5).map(p => `
+          <div class="activity-item">
+            <div><strong>${p.InquestNo}</strong> — ${p.DeceasedName}<div class="text-xs text-muted">Type: ${p.TypeOfDeath} · Inquest Date: ${fmtDate(p.DateOfInquest)} · ${statusBadge(p.Status)}</div></div>
+          </div>`).join('')}</div>
+      </div>
+
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🧪 Histology & Laboratory Requests</div><a href="/laboratory.html" class="btn btn-ghost btn-sm">Lab Queue →</a></div>
+        <div>${labs.slice(0, 5).map(l => `
+          <div class="activity-item">
+            <div><strong>${l.TestType}</strong> <span class="text-xs text-muted">(${l.SampleType})</span><div class="text-xs text-muted">Result: ${l.Result || 'Pending Analysis'}</div></div>
+          </div>`).join('')}</div>
+      </div>
+    `;
+    document.getElementById('roleWidgetsGridSecondary').innerHTML = '';
+  }
+
+  /* ── 4. Nurse Dashboard Renderer ────────────────────────── */
+  async function loadNurseDashboard() {
+    const [patients, cases, exams] = await Promise.all([
+      api.get('/patients').catch(() => []),
+      api.get('/cases').catch(() => []),
+      api.get('/examinations').catch(() => [])
+    ]);
+
+    document.getElementById('roleStatsGrid').innerHTML = `
+      <div class="stat-card green animate-in"><div class="stat-icon">🧑‍⚕️</div><div class="stat-label">Registered Patients</div><div class="stat-value">${patients.length}</div><div class="stat-sub">Demographics</div></div>
+      <div class="stat-card blue animate-in"><div class="stat-icon">🗂️</div><div class="stat-label">Clinical Cases</div><div class="stat-value">${cases.length}</div><div class="stat-sub">Active Intake</div></div>
+      <div class="stat-card purple animate-in"><div class="stat-icon">🔬</div><div class="stat-label">Examinations</div><div class="stat-value">${exams.length}</div><div class="stat-sub">Recorded</div></div>
+    `;
+
+    document.getElementById('roleWidgetsGridPrimary').innerHTML = `
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🧑‍⚕️ Patient Directory</div><a href="/patients.html" class="btn btn-primary btn-sm">+ Register Patient</a></div>
+        <div>${patients.slice(0, 5).map(p => `
+          <div class="activity-item">
+            <div><strong>${p.FullName}</strong> <span class="mono text-xs">(${p.NIC || 'No NIC'})</span><div class="text-xs text-muted">BHT: ${p.BHTNo || '—'} · Status: ${statusBadge(p.PersonStatus)}</div></div>
+          </div>`).join('')}</div>
+      </div>
+
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🔬 Examination Check-Ins</div><a href="/examinations.html" class="btn btn-ghost btn-sm">View All →</a></div>
+        <div>${exams.slice(0, 5).map(e => `
+          <div class="activity-item">
+            <div><strong>${e.ExaminationType || 'Clinical'}</strong> <span class="text-xs text-muted">by ${e.ExaminerName || 'Staff'}</span><div class="text-xs text-muted">${fmtDateTime(e.ExaminationDate)}</div></div>
+          </div>`).join('')}</div>
+      </div>
+    `;
+    document.getElementById('roleWidgetsGridSecondary').innerHTML = '';
+  }
+
+  /* ── 5. Evidence Officer Dashboard Renderer ──────────────── */
+  async function loadEvidenceDashboard() {
+    const evidence = await api.get('/evidence').catch(() => []);
+    const inStorage = evidence.filter(e => e.Status === 'InStorage').length;
+    const inCourt = evidence.filter(e => e.Status === 'InCourt').length;
+
+    document.getElementById('roleStatsGrid').innerHTML = `
+      <div class="stat-card red animate-in"><div class="stat-icon">🔒</div><div class="stat-label">Total Evidence Items</div><div class="stat-value">${evidence.length}</div><div class="stat-sub">In Registry</div></div>
+      <div class="stat-card blue animate-in"><div class="stat-icon">📦</div><div class="stat-label">In Vault Storage</div><div class="stat-value">${inStorage}</div><div class="stat-sub">Sealed Lockers</div></div>
+      <div class="stat-card purple animate-in"><div class="stat-icon">⚖️</div><div class="stat-label">In Court</div><div class="stat-value">${inCourt}</div><div class="stat-sub">Court Exhibits</div></div>
+    `;
+
+    document.getElementById('roleWidgetsGridPrimary').innerHTML = `
+      <div class="card animate-in" style="grid-column: span 2">
+        <div class="card-header"><div class="card-title">🔒 Evidence Inventory & Chain of Custody Log</div><a href="/evidence.html" class="btn btn-primary btn-sm">+ Log New Evidence</a></div>
+        <div>${evidence.slice(0, 6).map(e => `
+          <div class="activity-item">
+            <div><strong>${e.EvidenceType}</strong> — ${e.Description || 'No description'}<div class="text-xs text-muted">Case: ${e.ReferenceNo || '—'} · Storage: ${e.StorageLocation || 'Vault'} · Status: ${statusBadge(e.Status)}</div></div>
+            <a href="/evidence.html" class="btn btn-ghost btn-sm ml-auto">Custody Trail</a>
+          </div>`).join('')}</div>
+      </div>
+    `;
+    document.getElementById('roleWidgetsGridSecondary').innerHTML = '';
+  }
+
+  /* ── 6. Lab Technician Dashboard Renderer ───────────────── */
+  async function loadLabTechnicianDashboard() {
+    const pendingLabs = await api.get('/laboratory/pending').catch(() => []);
+    const allLabs = await api.get('/laboratory').catch(() => []);
+    const completed = allLabs.filter(l => l.DateReceived).length;
+
+    document.getElementById('roleStatsGrid').innerHTML = `
+      <div class="stat-card amber animate-in"><div class="stat-icon">🧪</div><div class="stat-label">Pending Lab Tests</div><div class="stat-value">${pendingLabs.length}</div><div class="stat-sub">Awaiting Analysis</div></div>
+      <div class="stat-card green animate-in"><div class="stat-icon">✅</div><div class="stat-label">Completed Tests</div><div class="stat-value">${completed}</div><div class="stat-sub">Results Filed</div></div>
+      <div class="stat-card blue animate-in"><div class="stat-icon">📊</div><div class="stat-label">Total Test Orders</div><div class="stat-value">${allLabs.length}</div><div class="stat-sub">Total Lab Orders</div></div>
+    `;
+
+    document.getElementById('roleWidgetsGridPrimary').innerHTML = `
+      <div class="card animate-in" style="grid-column: span 2">
+        <div class="card-header"><div class="card-title">🧪 Pending Laboratory Test Queue</div><a href="/laboratory.html" class="btn btn-primary btn-sm">Enter Results →</a></div>
+        <div>${pendingLabs.slice(0, 6).map(l => `
+          <div class="activity-item">
+            <div><strong>${l.TestType}</strong> <span class="text-xs text-muted">(${l.SampleType})</span><div class="text-xs text-muted">Case Ref: ${l.ReferenceNo} · Requested: ${fmtDate(l.DateRequested)} · Lab: ${l.Laboratory || 'Government Analyst'}</div></div>
+            <a href="/laboratory.html" class="btn btn-primary btn-sm ml-auto">Record Result</a>
+          </div>`).join('')}</div>
+      </div>
+    `;
+    document.getElementById('roleWidgetsGridSecondary').innerHTML = '';
+  }
+
+  /* ── 7. Clerk Dashboard Renderer ────────────────────────── */
+  async function loadClerkDashboard() {
+    const [patients, cases, mlef] = await Promise.all([
+      api.get('/patients').catch(() => []),
+      api.get('/cases').catch(() => []),
+      api.get('/mlef').catch(() => [])
+    ]);
+
+    document.getElementById('roleStatsGrid').innerHTML = `
+      <div class="stat-card green animate-in"><div class="stat-icon">🧑‍⚕️</div><div class="stat-label">Patients Registered</div><div class="stat-value">${patients.length}</div><div class="stat-sub">Demographics</div></div>
+      <div class="stat-card blue animate-in"><div class="stat-icon">🗂️</div><div class="stat-label">Cases Intaked</div><div class="stat-value">${cases.length}</div><div class="stat-sub">Clinical Cases</div></div>
+      <div class="stat-card purple animate-in"><div class="stat-icon">📋</div><div class="stat-label">MLEF Forms</div><div class="stat-value">${mlef.length}</div><div class="stat-sub">Draft & Issued</div></div>
+    `;
+
+    document.getElementById('roleWidgetsGridPrimary').innerHTML = `
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🧑‍⚕️ Patient Intake Desk</div><a href="/patients.html" class="btn btn-primary btn-sm">+ Register Patient</a></div>
+        <div>${patients.slice(0, 5).map(p => `
+          <div class="activity-item">
+            <div><strong>${p.FullName}</strong> <span class="mono text-xs">(${p.NIC || 'No NIC'})</span><div class="text-xs text-muted">Address: ${p.Address || '—'}</div></div>
+          </div>`).join('')}</div>
+      </div>
+
+      <div class="card animate-in">
+        <div class="card-header"><div class="card-title">🗂️ Clinical Case Entry Desk</div><a href="/cases.html" class="btn btn-primary btn-sm">+ Register Case</a></div>
+        <div>${cases.slice(0, 5).map(c => `
+          <div class="activity-item">
+            <div><strong>${c.PatientName || '—'}</strong> <span class="mono text-xs">(${c.ReferenceNo})</span><div class="text-xs text-muted">Station: ${c.PoliceStation || '—'} · ${statusBadge(c.Status)}</div></div>
+          </div>`).join('')}</div>
+      </div>
+    `;
+    document.getElementById('roleWidgetsGridSecondary').innerHTML = '';
+  }
+
+  async function triggerImmediateBackup() {
+    try {
+      Toast.info('Generating database SQL backup…');
+      const res = await api.post('/backup/create', {});
+      Toast.success(res.message || 'Backup created successfully!');
+    } catch(e) {
+      Toast.error(e.message || 'Backup failed');
+    }
+  }
+
+  loadRoleDashboard();
+</script>
+</body>
+</html>
